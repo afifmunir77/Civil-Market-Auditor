@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Civil Engineering Market Structure Auditor</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome (for icons, using CDN as requested via unicode/classes) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Cool Gray 100 */
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* Chart Container Styling - STRICT ADHERENCE */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        .transition-all-300 {
+            transition: all 0.3s ease-in-out;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+    </style>
+    <!-- Chosen Palette: Construction & Engineering Blue/Grey Theme 
+         Primary: #0f172a (Slate 900) - Strong Engineering foundation
+         Accent: #f59e0b (Amber 500) - Safety/Highlight
+         Background: #f3f4f6 (Cool Gray) - Concrete/Paper
+         Success: #10b981 (Emerald 500)
+         Error: #ef4444 (Red 500)
+    -->
+
+    <!-- Application Structure Plan: 
+         1. Introduction/Dashboard: Brief definitions of market structures to prime the user.
+         2. Interactive Quiz Interface: The core "Auditor". 
+            - Left col: Navigation (Question map 1-20).
+            - Center: The active Question card with 5 sub-scenarios. User selects structure via dropdown/buttons.
+            - Right col: Real-time Analytics (Radar chart of understanding, Progress bar).
+         3. Dynamic Feedback: Instant validation of answers with visual cues.
+         4. Rationale: 
+            - The "Auditor" theme fits the Civil Engineering context (inspecting markets).
+            - Grouping 5 sub-questions per screen reduces cognitive load compared to a list of 100 items.
+            - Real-time charts provide immediate learning value ("I'm weak on Oligopolies").
+    -->
+    
+    <!-- Visualization & Content Choices:
+         1. Radar Chart (Chart.js): Goal -> Relationship/Self-Assessment. visualizes the user's accuracy across the 5 market types. Justification: Shows strengths/weaknesses in understanding specific concepts.
+         2. Doughnut Chart (Chart.js): Goal -> Inform/Progress. Shows overall completion and success rate.
+         3. Interactive Scenario Cards: Goal -> Inform/Test. Text blocks with selection logic. No SVG.
+         4. Textual Explanations: Goal -> Teach. Brief definitions available on hover/modal.
+    -->
+    
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="text-slate-800 antialiased h-screen flex flex-col overflow-hidden">
+
+    <!-- Top Navigation Bar -->
+    <nav class="bg-slate-900 text-white shadow-lg z-20 flex-none h-16">
+        <div class="container mx-auto px-4 h-full flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <i class="fas fa-hard-hat text-amber-500 text-2xl"></i>
+                <h1 class="text-xl font-bold tracking-tight">Civil Market <span class="text-amber-500">Auditor</span></h1>
+            </div>
+            <div class="flex items-center space-x-6">
+                <div class="hidden md:flex space-x-4 text-sm text-slate-300">
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-slate-500 mr-2"></span>Pending</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-emerald-500 mr-2"></span>Correct</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-red-500 mr-2"></span>Incorrect</span>
+                </div>
+                <button onclick="app.resetQuiz()" class="text-sm bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded transition-colors">
+                    <i class="fas fa-rotate-right mr-1"></i> Reset
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex overflow-hidden">
+        
+        <!-- Left Sidebar: Navigation Map -->
+        <aside class="w-64 bg-white border-r border-slate-200 hidden md:flex flex-col z-10 shadow-sm">
+            <div class="p-4 border-b border-slate-100 bg-slate-50">
+                <h2 class="font-semibold text-slate-700 mb-1">Audit Progress</h2>
+                <p class="text-xs text-slate-500">Navigate through 20 scenarios</p>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 space-y-2" id="question-nav">
+                <!-- Nav items injected by JS -->
+            </div>
+            <div class="p-4 bg-slate-50 border-t border-slate-200 text-xs text-slate-500">
+                <p>Click a question to jump.</p>
+            </div>
+        </aside>
+
+        <!-- Center: Active Quiz Area -->
+        <main class="flex-1 overflow-y-auto bg-slate-100/50 p-4 md:p-8 relative" id="main-scroll">
+            <div class="max-w-4xl mx-auto">
+                
+                <!-- Introduction / Concept Review (Collapsible) -->
+                <div id="intro-panel" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">Market Structure Reference Guide</h2>
+                            <p class="text-slate-600 mt-1">Review these definitions to identify the scenarios correctly.</p>
+                        </div>
+                        <button onclick="toggleIntro()" class="text-slate-400 hover:text-slate-600">
+                            <i class="fas fa-chevron-up" id="intro-toggle-icon"></i>
+                        </button>
+                    </div>
+                    <div id="intro-content" class="grid grid-cols-1 md:grid-cols-5 gap-4 text-sm transition-all duration-300">
+                        <div class="p-3 bg-blue-50 rounded-lg border border-blue-100">
+                            <strong class="block text-blue-800 mb-1">Perfect Competition (PC)</strong>
+                            <p class="text-blue-600 text-xs">Many sellers, identical products, price takers, free entry. (e.g., Raw materials)</p>
+                        </div>
+                        <div class="p-3 bg-purple-50 rounded-lg border border-purple-100">
+                            <strong class="block text-purple-800 mb-1">Monopolistic Comp (MC)</strong>
+                            <p class="text-purple-600 text-xs">Many sellers, differentiated products, some price control. (e.g., Consultants)</p>
+                        </div>
+                        <div class="p-3 bg-orange-50 rounded-lg border border-orange-100">
+                            <strong class="block text-orange-800 mb-1">Oligopoly (O)</strong>
+                            <p class="text-orange-600 text-xs">Few large sellers, high interdependence, strategic behavior. (e.g., Equipment giants)</p>
+                        </div>
+                        <div class="p-3 bg-indigo-50 rounded-lg border border-indigo-100">
+                            <strong class="block text-indigo-800 mb-1">Duopoly (D)</strong>
+                            <p class="text-indigo-600 text-xs">Exactly two dominant firms, intense rivalry or collusion. (e.g., Aircraft mfg)</p>
+                        </div>
+                        <div class="p-3 bg-red-50 rounded-lg border border-red-100">
+                            <strong class="block text-red-800 mb-1">Monopoly (M)</strong>
+                            <p class="text-red-600 text-xs">Single seller, unique product, price maker, high barriers. (e.g., Utilities)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scenario Container -->
+                <div id="quiz-container" class="space-y-6">
+                    <!-- Dynamic Question Card -->
+                </div>
+
+                <!-- Navigation Buttons (Mobile/Bottom) -->
+                <div class="flex justify-between mt-8 mb-12">
+                    <button onclick="app.prevQuestion()" class="px-6 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg shadow-sm hover:bg-slate-50 disabled:opacity-50 font-medium">
+                        <i class="fas fa-arrow-left mr-2"></i> Previous
+                    </button>
+                    <button onclick="app.nextQuestion()" class="px-6 py-2 bg-slate-900 text-white rounded-lg shadow-lg hover:bg-slate-800 disabled:opacity-50 font-medium">
+                        Next <i class="fas fa-arrow-right ml-2"></i>
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Right Sidebar: Analytics Dashboard -->
+        <aside class="w-80 bg-white border-l border-slate-200 hidden xl:flex flex-col shadow-sm">
+            <div class="p-6 border-b border-slate-100">
+                <h2 class="font-bold text-lg text-slate-800">Performance Analytics</h2>
+                <p class="text-sm text-slate-500 mt-1">Real-time analysis of your answers.</p>
+            </div>
+            
+            <div class="p-6 overflow-y-auto space-y-8">
+                <!-- Accuracy Radar Chart -->
+                <div>
+                    <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">Understanding by Type</h3>
+                    <div class="chart-container">
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Overall Progress Doughnut -->
+                <div>
+                    <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">Audit Completion</h3>
+                    <div class="chart-container" style="height: 200px;">
+                        <canvas id="progressChart"></canvas>
+                    </div>
+                    <div class="text-center mt-2">
+                        <span id="score-display" class="text-2xl font-bold text-slate-800">0%</span>
+                        <span class="text-sm text-slate-500 block">Accuracy</span>
+                    </div>
+                </div>
+
+                <!-- Legend/Instructions -->
+                <div class="bg-amber-50 p-4 rounded-lg border border-amber-100">
+                    <h4 class="text-amber-800 font-semibold text-sm mb-2"><i class="fas fa-lightbulb mr-2"></i>Tip</h4>
+                    <p class="text-amber-700 text-xs leading-relaxed">
+                        Read each scenario carefully. Look for keywords like "Single firm" (M), "Two companies" (D), "Identical products" (PC), or "Strategic interdependence" (O).
+                    </p>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Mobile Navigation Bottom Sheet (Visible only on small screens) -->
+    <div class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-4 flex justify-between items-center z-30 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">
+        <span id="mobile-progress" class="text-sm font-semibold text-slate-700">Q 1/20</span>
+        <button onclick="document.querySelector('aside').classList.toggle('hidden'); document.querySelector('aside').classList.toggle('fixed'); document.querySelector('aside').classList.toggle('inset-0');" class="text-slate-500 hover:text-slate-800">
+            <i class="fas fa-bars text-xl"></i>
+        </button>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- DATA STORE ---
+        const quizData = [
+            {
+                id: 1,
+                parts: [
+                    { id: 'a', text: "The market for **basic, standardized crushed aggregate** (gravel and sand) is massive, with thousands of local quarries offering virtually identical products, leading to a zero-sum price war determined by transportation cost.", answer: "PC" },
+                    { id: 'b', text: "The global supply of **tunnel boring machines (TBMs)** is controlled by just two major manufacturers who constantly monitor each other's technology upgrades and pricing strategies.", answer: "D" },
+                    { id: 'c', text: "The market for **geotechnical consulting firms** in a major metropolitan area has numerous specialized firms, each attempting to distinguish itself through unique soil modeling software, certified expertise, and specialized risk guarantees, giving them limited price control.", answer: "MC" },
+                    { id: 'd', text: "The provision of **municipal water treatment and distribution** for an entire city is handled by a single, government-licensed entity, which sets its own price structure with high barriers to entry.", answer: "M" },
+                    { id: 'e', text: "The market for **major international dam and power plant construction projects (EPC)** is dominated by five global firms who engage in strategic bidding and non-price competition based on project scale and safety records.", answer: "O" }
+                ]
+            },
+            {
+                id: 2,
+                parts: [
+                    { id: 'a', text: "A single firm has the sole, legally-protected patent on a **proprietary, high-strength composite material** essential for all advanced suspension bridges, effectively blocking all competitors and allowing the firm to set the price.", answer: "M" },
+                    { id: 'b', text: "The market for **small-scale residential landscaping and site grading services** is filled with hundreds of local companies, all vying for customers by offering slightly different design styles and unique equipment use to justify varying prices.", answer: "MC" },
+                    { id: 'c', text: "The market for **international commercial aircraft manufacturing** (a key user of specialized airport infrastructure) is dominated by two primary companies, whose decisions regarding fuel efficiency heavily influence the other's design choices.", answer: "D" },
+                    { id: 'd', text: "The market for **global steel beam production** is dominated by a small handful of multinational corporations who engage in strategic price setting and compete on customized alloy properties and supply chain efficiency.", answer: "O" },
+                    { id: 'e', text: "The small, local market for **standard, low-grade bulk timber** used for temporary scaffolding sees hundreds of independent suppliers whose products are functionally identical, forcing them to accept the market equilibrium price.", answer: "PC" }
+                ]
+            },
+            {
+                id: 3,
+                parts: [
+                    { id: 'a', text: "The vast wholesale marketplace for **unbranded, standard concrete rebar** sees continuous, nearly-identical supply from countless mills worldwide, making the product homogeneous and highly price-sensitive.", answer: "PC" },
+                    { id: 'b', text: "The commercial market for specialized **bridge inspection sensors** is controlled entirely by a single entity whose technology is protected by overwhelming proprietary data, giving it full pricing power.", answer: "M" },
+                    { id: 'c', text: "The competition for **CAD drafting and civil modeling services** is intense, with dozens of companies offering varied software packages, delivery formats, and branded quality guarantees to attract niche corporate clients.", answer: "MC" },
+                    { id: 'd', text: "The market for **global asphalt production** is highly concentrated among four major oil and chemical companies who intensely monitor each other's refinery output and distribution networks.", answer: "O" },
+                    { id: 'e', text: "The market for **large diameter pipe manufacturing** is primarily controlled by two companies globally, who face high entry barriers and track each other's capacity expansion plans closely.", answer: "D" }
+                ]
+            },
+            {
+                id: 4,
+                parts: [
+                    { id: 'a', text: "The commercial market for **specialized drilling fluids and industrial lubricants** used in geotechnical work is carved up almost exclusively by two giant chemical firms whose every supply change is immediately analyzed and countered by the other.", answer: "D" },
+                    { id: 'b', text: "The market for **local residential foundation repair services** is fragmented, with hundreds of independent contractors competing based on unique waterproofing techniques, personalized service, and specific local reviews.", answer: "MC" },
+                    { id: 'c', text: "The local market for **wastewater treatment chemicals** is served by a single, government-licensed provider due to the massive cost of developing the necessary purification infrastructure.", answer: "M" },
+                    { id: 'd', text: "The trading of **standardized structural lumber (e.g., 2x4s) on a commodity exchange** features many small buyers and sellers, and prices are determined solely by supply and demand.", answer: "PC" },
+                    { id: 'e', text: "The market for **large-scale infrastructure finance and advisory services** is dominated by a handful of global investment banks that engage in strategic bidding for public-private partnership (PPP) deals.", answer: "O" }
+                ]
+            },
+            {
+                id: 5,
+                parts: [
+                    { id: 'a', text: "The global market for the critical, specialized **equipment used in advanced pavement testing (e.g., gyratory compactors)** is controlled by a tiny handful of manufacturers, leading to heavily interdependent strategic decisions regarding production capacity.", answer: "O" },
+                    { id: 'b', text: "The market for **basic, standardized PVC drainage pipe components** is crowded with thousands of vendors offering almost indistinguishable products, resulting in prices driven purely by market forces.", answer: "PC" },
+                    { id: 'c', text: "The market for **unique, niche sustainable urban planning studios** is filled with numerous firms, each trying to differentiate their specific expertise (e.g., biomimicry design or net-zero housing) to gain a competitive edge.", answer: "MC" },
+                    { id: 'd', text: "The provision of **sewerage network access** in a newly developed county is managed by a single regional authority with an exclusive 50-year license.", answer: "M" },
+                    { id: 'e', text: "The market for **very large-scale specialized cranes (gantry and tower)** is split mainly between two global heavy-equipment manufacturers who engage in intense, mutual monitoring of new model launches.", answer: "D" }
+                ]
+            },
+            {
+                id: 6,
+                parts: [
+                    { id: 'a', text: "Only two companies worldwide possess the technology and capacity to manufacture the most advanced **high-speed rail rolling stock**, forcing them into a continuous, high-stakes battle of innovation and pricing.", answer: "D" },
+                    { id: 'b', text: "The market for **local traffic engineering consultants** is highly diverse, with hundreds of niche providers offering similar studies but specializing in unique delivery methods, simulation software, or local municipal relationships.", answer: "MC" },
+                    { id: 'c', text: "The small-scale market for selling **raw, basic copper wire for internal building wiring** on a local exchange sees hundreds of sellers whose products are functionally identical.", answer: "PC" },
+                    { id: 'd', text: "The national market for **cement manufacturing and distribution** is controlled by five large regional conglomerates who must coordinate their output to avoid flooding the market.", answer: "O" },
+                    { id: 'e', text: "The provision of **natural gas pipeline distribution** within a major city is handled by one company under an exclusive license, establishing a clear legal barrier to entry.", answer: "M" }
+                ]
+            },
+            {
+                id: 7,
+                parts: [
+                    { id: 'a', text: "The provision of **electricity transmission infrastructure** in a controlled geographic area is handled by one company under an exclusive license, establishing a clear barrier to entry.", answer: "M" },
+                    { id: 'b', text: "This contrasts sharply with the thousands of independent consultants offering identical, general-purpose **construction administration services**, with market price being the primary factor for clients.", answer: "PC" },
+                    { id: 'c', text: "Furthermore, the market for **Building Information Modeling (BIM) software** features numerous players, each focusing on unique integrations (e.g., structural analysis, MEP modeling) and specific industry verticals to differentiate their core functionalities.", answer: "MC" },
+                    { id: 'd', text: "The market for **pre-stressed concrete elements (beams, girders)** is dominated by a few large, regional factories that control proprietary curing processes and must monitor each other's pricing to maintain market share.", answer: "O" },
+                    { id: 'e', text: "The market for **specialized road striping paint** is contested primarily by two large chemical firms who jointly supply the vast majority of government contractors.", answer: "D" }
+                ]
+            },
+            {
+                id: 8,
+                parts: [
+                    { id: 'a', text: "In the highly concentrated **heavy earthmoving equipment** market (e.g., large excavators, bulldozers), just four global companies dominate the supply chain, intensely monitoring each other's deals and technical specifications.", answer: "O" },
+                    { id: 'b', text: "Separately, the market for individual **home renovation design services** has exploded, with vast numbers of designers offering visually distinct but functionally similar items.", answer: "MC" },
+                    { id: 'c', text: "Simultaneously, the market for simple **bulk road salt and de-icing chemicals** used by municipalities, where every provider offers near-identical specifications, forces competition down to the lowest possible price.", answer: "PC" },
+                    { id: 'd', text: "The market for **traffic signal controller systems** is primarily divided between two massive tech rivals, whose software platform strategies are mutually dependent.", answer: "D" },
+                    { id: 'e', text: "The provision of **airport runway control tower services** for a major international airport is managed by a single, nationally licensed authority.", answer: "M" }
+                ]
+            },
+            {
+                id: 9,
+                parts: [
+                    { id: 'a', text: "The **management of a critical national pipeline network** is held entirely by a single state-sanctioned corporation, creating a single point of sales and control over tariffs.", answer: "M" },
+                    { id: 'b', text: "This differs from the competitive landscape of independent suppliers selling low-cost, open-source **site safety equipment** (like generic hard hats and vests), where no single supplier can influence the price.", answer: "PC" },
+                    { id: 'c', text: "Meanwhile, the market for specialized **environmental impact assessment (EIA) services** has many firms, each offering tailored, differentiated mitigation strategies and premium reports to justify a slight price markup.", answer: "MC" },
+                    { id: 'd', text: "The market for **specialized pre-fabrication robotics** is contested by only two European manufacturers who possess highly specific intellectual property.", answer: "D" },
+                    { id: 'e', text: "The national market for **structural steel manufacturing** is dominated by a small, interconnected group of three large steel mills that collaborate on capacity planning.", answer: "O" }
+                ]
+            },
+            {
+                id: 10,
+                parts: [
+                    { id: 'a', text: "Only two companies produce the cutting-edge, **advanced geotechnical survey equipment** essential for deep foundation work, resulting in a market characterized by high barriers to entry and intense, secret rivalry.", answer: "D" },
+                    { id: 'b', text: "In contrast, the market for **commercial real estate brokerage for construction land** is diverse, with numerous providers competing on niche features like zoning expertise, custom financial modeling, and specific local knowledge.", answer: "MC" },
+                    { id: 'c', text: "Furthermore, the raw market for selling simple, basic **unconfigured water meters** on a wholesale exchange is crowded with many manufacturers offering identical units at market-driven, low prices.", answer: "PC" },
+                    { id: 'd', text: "The national market for **petrochemicals used in pavement production** is controlled by five major firms that share information to maintain market stability.", answer: "O" },
+                    { id: 'e', text: "The provision of **passenger rail service** on a specific inter-city route is exclusively controlled by one transportation agency due to the prohibitive cost of parallel track laying.", answer: "M" }
+                ]
+            },
+            {
+                id: 11,
+                parts: [
+                    { id: 'a', text: "The development of generic, basic, **open-source project management templates** for construction sees thousands of small, independent developers contributing similar documents, making the end product freely available.", answer: "PC" },
+                    { id: 'b', text: "In another space, the market for **Enterprise Asset Management (EAM) software** for infrastructure owners is dominated by a few major players who engage in strategic pricing and non-price competition based on service contracts.", answer: "O" },
+                    { id: 'c', text: "Simultaneously, the provision of **port and harbor management services** in a remote coastal country is exclusively controlled by one firm that secured a unique government concession.", answer: "M" },
+                    { id: 'd', text: "The market for **commercial drone surveying services** is filled with dozens of independent pilots and small firms, each attempting to distinguish their data package with unique processing software and guaranteed turnaround times.", answer: "MC" },
+                    { id: 'e', text: "The supply of **industrial chemicals (e.g., polymers, resins)** used in advanced construction is heavily concentrated among two global chemical giants.", answer: "D" }
+                ]
+            },
+            {
+                id: 12,
+                parts: [
+                    { id: 'a', text: "The market for niche **site safety monitoring bots and specialized AI** (e.g., automated equipment avoidance systems) is filled with dozens of independent software houses, each attempting to distinguish their bot with unique AI features and tailored user interfaces.", answer: "MC" },
+                    { id: 'b', text: "Meanwhile, the crucial market for **high-pressure concrete pumps** is contested primarily by three global manufacturing giants whose production decisions heavily influence the global supply and price.", answer: "O" },
+                    { id: 'c', text: "Separately, the market for selling raw, basic **steel wire mesh** used in concrete slabs has numerous small suppliers whose product is completely uniform.", answer: "PC" },
+                    { id: 'd', text: "The market for **large structural steel fabrication** is dominated by two primary firms in the region, who compete intensely on delivery timelines and mill efficiency.", answer: "D" },
+                    { id: 'e', text: "The market for **exclusive rights to operate a national rail line** is held by a single utility under government sanction.", answer: "M" }
+                ]
+            },
+            {
+                id: 13,
+                parts: [
+                    { id: 'a', text: "In a specific nation, only one ISP is permitted to operate the entire **national fiber optic communication backbone** due to a significant, non-replicable infrastructure advantage.", answer: "M" },
+                    { id: 'b', text: "This contrasts with the market for **personalized residential solar panel installation**, where numerous small businesses compete by offering highly distinct artistic designs, custom financing packages, and specialized service agreements.", answer: "MC" },
+                    { id: 'c', text: "Finally, the trading of standard, **unbranded wood pallets** used for material transport on a wholesale exchange features many small buyers and sellers, and prices are determined solely by supply and demand.", answer: "PC" },
+                    { id: 'd', text: "The market for **fireproofing coating chemicals** is tightly controlled by four major chemical companies who maintain high barriers to entry through specialized manufacturing processes.", answer: "O" },
+                    { id: 'e', text: "The market for **heavy-duty truck manufacturing** (used for material transport) is largely split between two dominant American rivals.", answer: "D" }
+                ]
+            },
+            {
+                id: 14,
+                parts: [
+                    { id: 'a', text: "The market for developing simple, generic **command-line interface (CLI) tools** for project cost estimation is crowded with many independent developers offering functionally identical scripts for free or near-zero cost.", answer: "PC" },
+                    { id: 'b', text: "Separately, the highly competitive market for **specialized architectural design services** has many companies attempting to win users through distinct UI/UX features, advanced collaboration tools, or proprietary cloud synchronization.", answer: "MC" },
+                    { id: 'c', text: "Concurrently, the global market for **high-performance, specialized excavation machinery** is primarily divided between two massive tech rivals, whose product launch strategies are mutually dependent.", answer: "D" },
+                    { id: 'd', text: "The national market for **supply of specialized rail track switching equipment** is dominated by a few large, interconnected manufacturing firms.", answer: "O" },
+                    { id: 'e', text: "The market for **local government-mandated inspection and permitting services** is exclusively provided by the municipality's single department.", answer: "M" }
+                ]
+            },
+            {
+                id: 15,
+                parts: [
+                    { id: 'a', text: "The market for **premium, dedicated seismic monitoring equipment** is dominated by just four international companies who constantly watch each other's pricing and sensor offerings.", answer: "O" },
+                    { id: 'b', text: "In a different space, the provision of **critical, specialized tunneling permits** for a specific metropolitan area is managed by a single state-owned entity.", answer: "M" },
+                    { id: 'c', text: "Lastly, the market for specialized **structural analysis consulting** focuses on small, independent agencies, each carving out a niche with unique methodologies and personalized client attention.", answer: "MC" },
+                    { id: 'd', text: "The market for **basic, standardized wooden surveying stakes** on a construction supply marketplace is highly competitive, with thousands of interchangeable units available, forcing the price to the bare minimum cost of production.", answer: "PC" },
+                    { id: 'e', text: "The market for **mobile concrete mixer truck manufacturing** is largely split between two dominant global players.", answer: "D" }
+                ]
+            },
+            {
+                id: 16,
+                parts: [
+                    { id: 'a', text: "The market for independent, low-cost **safety training modules and certificates** on a popular digital storefront is filled with thousands of developers whose products are highly substitutable and whose sales depend entirely on the platform's price floor.", answer: "PC" },
+                    { id: 'b', text: "Meanwhile, the complex market for specialized **Enterprise Resource Planning (ERP) software** for large construction firms has dozens of firms, each differentiating their product for specific industries like infrastructure or building construction.", answer: "MC" },
+                    { id: 'c', text: "Separately, the production of essential, standardized **pre-mixed asphalt pavement (hot mix)** used across a large region is controlled by a small group of large fabrication plants.", answer: "O" },
+                    { id: 'd', text: "The operation of a **critical oil tanker loading dock and associated storage facilities** is managed by a single licensed authority.", answer: "M" },
+                    { id: 'e', text: "The market for **large-scale road maintenance equipment** (e.g., graders, milling machines) is largely controlled by two global equipment firms.", answer: "D" }
+                ]
+            },
+            {
+                id: 17,
+                parts: [
+                    { id: 'a', text: "In the global market for **sewage disposal services for a major metropolitan region**, one company holds the master contract, creating a legal barrier to entry.", answer: "M" },
+                    { id: 'b', text: "This contrasts with the highly fragmented market for **personal budgeting and cost-tracking apps** for small contractors, where countless apps compete based on unique invoicing features, different investment trackers, and specialized user interfaces.", answer: "MC" },
+                    { id: 'c', text: "Separately, the market for basic, **white-label construction gloves and safety glasses** sees numerous small distributors selling fundamentally identical hardware components.", answer: "PC" },
+                    { id: 'd', text: "The national market for **pre-stressed concrete bridge girder production** is dominated by three large, regional manufacturers who monitor each other's production quotas.", answer: "O" },
+                    { id: 'e', text: "The market for **high-end specialized construction robotics** is primarily divided between two massive tech rivals, whose market strategies are mutually dependent.", answer: "D" }
+                ]
+            },
+            {
+                id: 18,
+                parts: [
+                    { id: 'a', text: "The market for **offshore wind turbine manufacturing** is heavily concentrated, with only two major, international companies dominating the installed capacity, leading to high mutual interdependence in design and policy changes.", answer: "D" },
+                    { id: 'b', text: "Conversely, the market for selling **custom, artisanal concrete countertops** features numerous small artisans, each distinguishing their products through unique aggregate choices, sculptural designs, and specialized finishes.", answer: "MC" },
+                    { id: 'c', text: "Finally, the trading of generic, basic **plumbing seals and washers** on a vast online marketplace involves hundreds of sellers offering homogeneous products at highly competitive, market-driven prices.", answer: "PC" },
+                    { id: 'd', text: "The market for **large construction liability insurance** is dominated by a small handful of global underwriters who maintain high barriers to entry through capital requirements.", answer: "O" },
+                    { id: 'e', text: "The single provision of **exclusive snow removal rights** on a major national highway system is granted to one firm via government contract.", answer: "M" }
+                ]
+            },
+            {
+                id: 19,
+                parts: [
+                    { id: 'a', text: "The global market for the proprietary software necessary to run a specific type of **3D printing construction machine** is solely controlled by the machine's manufacturer, who faces no direct competition.", answer: "M" },
+                    { id: 'b', text: "Meanwhile, the market for creating small, open-source **site logistics tracking spreadsheets** is filled with countless developers, with the product being highly interchangeable.", answer: "PC" },
+                    { id: 'c', text: "Separately, the small-to-medium business (SMB) **project scheduling software** market has many firms, each offering slightly different tax features and dedicated customer support to achieve product differentiation.", answer: "MC" },
+                    { id: 'd', text: "The market for **complex piling and deep foundation services** is dominated by a few large, specialized contractors who engage in strategic, non-price bidding.", answer: "O" },
+                    { id: 'e', text: "The market for **specialized maritime civil engineering vessels** (e.g., advanced dredgers) is split between two global shipyards.", answer: "D" }
+                ]
+            },
+            {
+                id: 20,
+                parts: [
+                    { id: 'a', text: "Only four global companies manufacture the **advanced chemical admixtures** critical for high-performance concrete, leading to high concentration and strategic, coordinated behavior.", answer: "O" },
+                    { id: 'b', text: "Separately, the market for independent **construction safety equipment providers** is saturated, with many services competing via curated packages, high-visibility clothing options, or niche hazard focus.", answer: "MC" },
+                    { id: 'c', text: "Finally, the market for selling basic **generic fasteners (nuts and bolts)** on a wholesale exchange is highly competitive, with thousands of interchangeable units available, forcing the price to the bare minimum cost of production.", answer: "PC" },
+                    { id: 'd', text: "The market for **heavy duty excavation truck manufacturing** is dominated by two primary, global equipment firms.", answer: "D" },
+                    { id: 'e', text: "The operation of a **single, indispensable commuter ferry service** in a major port city is handled by one public transit authority.", answer: "M" }
+                ]
+            }
+        ];
+
+        // --- APP STATE ---
+        const state = {
+            currentQuestionIndex: 0,
+            answers: {}, // Structure: { 1: { a: 'PC', b: null... } }
+            results: {}  // Structure: { 1: { a: true/false... } }
+        };
+
+        const types = ['PC', 'M', 'D', 'O', 'MC'];
+        const typeLabels = {
+            'PC': 'Perfect Competition',
+            'M': 'Monopoly',
+            'D': 'Duopoly',
+            'O': 'Oligopoly',
+            'MC': 'Monopolistic Comp'
+        };
+        const typeColors = {
+            'PC': 'bg-blue-100 text-blue-800 border-blue-200',
+            'M': 'bg-red-100 text-red-800 border-red-200',
+            'D': 'bg-indigo-100 text-indigo-800 border-indigo-200',
+            'O': 'bg-orange-100 text-orange-800 border-orange-200',
+            'MC': 'bg-purple-100 text-purple-800 border-purple-200'
+        };
+
+        // --- CHART INSTANCES ---
+        let radarChartInstance = null;
+        let progressChartInstance = null;
+
+        // --- APP CONTROLLER ---
+        const app = {
+            init: () => {
+                app.renderNav();
+                app.renderQuestion();
+                app.initCharts();
+            },
+
+            renderNav: () => {
+                const nav = document.getElementById('question-nav');
+                nav.innerHTML = quizData.map((q, idx) => {
+                    const statusClass = state.results[q.id] 
+                        ? (Object.values(state.results[q.id]).every(v => v) ? 'bg-emerald-100 border-emerald-300' : 'bg-red-50 border-red-200')
+                        : (state.currentQuestionIndex === idx ? 'bg-amber-50 border-amber-300 ring-1 ring-amber-300' : 'bg-white border-slate-200 hover:bg-slate-50');
+                    
+                    return `
+                        <button onclick="app.jumpTo(${idx})" class="w-full text-left p-3 rounded-lg border text-sm font-medium transition-all ${statusClass} flex justify-between items-center group">
+                            <span>Question ${q.id}</span>
+                            ${state.results[q.id] 
+                                ? (Object.values(state.results[q.id]).every(v => v) ? '<i class="fas fa-check text-emerald-500"></i>' : '<i class="fas fa-triangle-exclamation text-red-400"></i>') 
+                                : '<i class="fas fa-chevron-right opacity-0 group-hover:opacity-100 text-slate-400"></i>'}
+                        </button>
+                    `;
+                }).join('');
+                document.getElementById('mobile-progress').innerText = `Scenario ${state.currentQuestionIndex + 1} of ${quizData.length}`;
+            },
+
+            jumpTo: (idx) => {
+                state.currentQuestionIndex = idx;
+                app.renderQuestion();
+                app.renderNav();
+                // Scroll to top of main on mobile/desktop
+                document.getElementById('main-scroll').scrollTop = 0;
+            },
+
+            nextQuestion: () => {
+                if (state.currentQuestionIndex < quizData.length - 1) {
+                    app.jumpTo(state.currentQuestionIndex + 1);
+                }
+            },
+
+            prevQuestion: () => {
+                if (state.currentQuestionIndex > 0) {
+                    app.jumpTo(state.currentQuestionIndex - 1);
+                }
+            },
+
+            renderQuestion: () => {
+                const q = quizData[state.currentQuestionIndex];
+                const container = document.getElementById('quiz-container');
+                const isChecked = !!state.results[q.id];
+
+                const partsHtml = q.parts.map(part => {
+                    const currentAnswer = state.answers[q.id]?.[part.id];
+                    let feedbackClass = '';
+                    let feedbackIcon = '';
+                    
+                    if (isChecked) {
+                        const isCorrect = currentAnswer === part.answer;
+                        feedbackClass = isCorrect ? 'border-emerald-500 bg-emerald-50' : 'border-red-500 bg-red-50';
+                        feedbackIcon = isCorrect 
+                            ? `<span class="text-emerald-600 font-bold ml-2"><i class="fas fa-check"></i> Correct</span>` 
+                            : `<span class="text-red-600 font-bold ml-2"><i class="fas fa-xmark"></i> Correct: ${part.answer}</span>`;
+                    }
+
+                    return `
+                        <div class="bg-white p-5 rounded-lg border-2 ${isChecked ? feedbackClass : 'border-slate-200 hover:border-blue-300'} transition-all-300 shadow-sm relative group">
+                            <div class="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
+                                <div class="flex-1">
+                                    <span class="inline-block px-2 py-1 text-xs font-bold text-slate-500 bg-slate-100 rounded mb-2">Scenario (${part.id})</span>
+                                    <p class="text-slate-700 leading-relaxed text-sm md:text-base">${part.text.replace(/\*\*(.*?)\*\*/g, '<strong class="text-slate-900 bg-yellow-100 px-1 rounded">$1</strong>')}</p>
+                                </div>
+                                <div class="w-full md:w-auto flex-none">
+                                    <div class="grid grid-cols-5 gap-1 md:flex md:gap-2">
+                                        ${types.map(t => `
+                                            <button 
+                                                onclick="app.selectAnswer('${q.id}', '${part.id}', '${t}')"
+                                                class="px-2 py-2 md:px-3 md:py-2 text-xs font-bold rounded border transition-colors
+                                                ${currentAnswer === t 
+                                                    ? 'bg-slate-800 text-white border-slate-800 ring-2 ring-offset-1 ring-slate-400' 
+                                                    : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}
+                                                ${isChecked ? 'opacity-50 cursor-not-allowed' : ''}"
+                                                ${isChecked ? 'disabled' : ''}
+                                                title="${typeLabels[t]}"
+                                            >
+                                                ${t}
+                                            </button>
+                                        `).join('')}
+                                    </div>
+                                    ${isChecked ? `<div class="mt-2 text-right text-sm">${feedbackIcon}</div>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                container.innerHTML = `
+                    <div class="mb-4 flex justify-between items-end">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Scenario Set #${q.id}</h2>
+                            <p class="text-slate-500">Identify the market structure for each sub-scenario.</p>
+                        </div>
+                        ${!isChecked 
+                            ? `<button onclick="app.checkAnswers(${q.id})" class="bg-amber-500 hover:bg-amber-600 text-white px-6 py-2 rounded-lg font-bold shadow-md transition-transform active:scale-95 flex items-center"><i class="fas fa-clipboard-check mr-2"></i> Audit Scenarios</button>` 
+                            : `<div class="px-4 py-2 bg-slate-100 text-slate-600 rounded-lg font-medium"><i class="fas fa-lock mr-2"></i>Audited</div>`
+                        }
+                    </div>
+                    <div class="space-y-4">
+                        ${partsHtml}
+                    </div>
+                `;
+            },
+
+            selectAnswer: (qId, partId, value) => {
+                if (!state.answers[qId]) state.answers[qId] = {};
+                state.answers[qId][partId] = value;
+                app.renderQuestion(); // Re-render to show selection state
+            },
+
+            checkAnswers: (qId) => {
+                const q = quizData.find(x => x.id === qId);
+                const userAns = state.answers[qId] || {};
+                
+                // Validate all selected
+                if (Object.keys(userAns).length < 5) {
+                    alert("Please classify all 5 scenarios before auditing.");
+                    return;
+                }
+
+                state.results[qId] = {};
+                q.parts.forEach(part => {
+                    state.results[qId][part.id] = (userAns[part.id] === part.answer);
+                });
+
+                app.renderQuestion();
+                app.renderNav();
+                app.updateStats();
+            },
+
+            updateStats: () => {
+                // Calculate stats
+                let totalCorrect = 0;
+                let totalAttempted = 0;
+                let typeStats = { 'PC': {c:0, t:0}, 'M': {c:0, t:0}, 'D': {c:0, t:0}, 'O': {c:0, t:0}, 'MC': {c:0, t:0} };
+
+                quizData.forEach(q => {
+                    if (state.results[q.id]) {
+                        q.parts.forEach(part => {
+                            totalAttempted++;
+                            typeStats[part.answer].t++;
+                            if (state.results[q.id][part.id]) {
+                                totalCorrect++;
+                                typeStats[part.answer].c++;
+                            }
+                        });
+                    }
+                });
+
+                // Update Progress Text
+                const percentage = totalAttempted > 0 ? Math.round((totalCorrect / 100) * 100) : 0; // 100 total questions
+                document.getElementById('score-display').innerText = `${percentage}%`;
+
+                // Update Charts
+                if (radarChartInstance && progressChartInstance) {
+                    // Update Radar
+                    radarChartInstance.data.datasets[0].data = types.map(t => {
+                        return typeStats[t].t > 0 ? Math.round((typeStats[t].c / typeStats[t].t) * 100) : 0;
+                    });
+                    radarChartInstance.update();
+
+                    // Update Doughnut
+                    progressChartInstance.data.datasets[0].data = [totalAttempted, 100 - totalAttempted];
+                    progressChartInstance.update();
+                }
+            },
+
+            initCharts: () => {
+                // Radar Chart
+                const radarCtx = document.getElementById('radarChart').getContext('2d');
+                radarChartInstance = new Chart(radarCtx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Perf. Comp', 'Monopoly', 'Duopoly', 'Oligopoly', 'Mono. Comp'],
+                        datasets: [{
+                            label: 'Accuracy %',
+                            data: [0, 0, 0, 0, 0],
+                            backgroundColor: 'rgba(245, 158, 11, 0.2)', // Amber
+                            borderColor: 'rgba(245, 158, 11, 1)',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#fff',
+                            pointBorderColor: '#d97706'
+                        }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        scales: {
+                            r: {
+                                beginAtZero: true,
+                                max: 100,
+                                ticks: { display: false }, // cleaner look
+                                grid: { color: 'rgba(0,0,0,0.05)' }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false }
+                        }
+                    }
+                });
+
+                // Progress Chart
+                const progCtx = document.getElementById('progressChart').getContext('2d');
+                progressChartInstance = new Chart(progCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Completed', 'Remaining'],
+                        datasets: [{
+                            data: [0, 100],
+                            backgroundColor: ['#0f172a', '#e2e8f0'], // Slate 900 vs Slate 200
+                            borderWidth: 0,
+                            cutout: '75%'
+                        }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { enabled: false }
+                        }
+                    }
+                });
+            },
+
+            resetQuiz: () => {
+                if(confirm("Reset all progress?")) {
+                    state.currentQuestionIndex = 0;
+                    state.answers = {};
+                    state.results = {};
+                    app.init();
+                    app.updateStats();
+                }
+            }
+        };
+
+        // Helper for intro toggle
+        function toggleIntro() {
+            const content = document.getElementById('intro-content');
+            const icon = document.getElementById('intro-toggle-icon');
+            if (content.classList.contains('hidden')) {
+                content.classList.remove('hidden');
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+            } else {
+                content.classList.add('hidden');
+                icon.classList.remove('fa-chevron-up');
+                icon.classList.add('fa-chevron-down');
+            }
+        }
+
+        // Init App
+        window.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+
+    </script>
+</body>
+</html>
